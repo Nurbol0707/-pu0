@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Мектеп күндөлүгү</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <style>
+        body { padding: 30px; font-family: Arial, sans-serif; }
+        .fade-in { animation: fadeIn 0.6s ease-in-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 class="mb-4 text-center">📘 Мектеп күндөлүгү</h1>
+
+    <!-- Ката -->
+    <div id="errorBox" class="alert alert-danger d-none"></div>
+
+    <!-- Таблица -->
+    <table class="table table-striped" id="grades-table">
+        <thead class="table-dark">
+            <tr>
+                <th>Окуучу</th>
+                <th>Мектеп</th>
+                <th>Предмет</th>
+                <th>Баа</th>
+                <th>Дата</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <!-- Форма -->
+    <form id="add-grade-form" class="mt-4 card card-body shadow-sm">
+        <h5 class="mb-3">➕ Баа кошуу</h5>
+
+        <div class="mb-2">
+            <label>Окуучу</label>
+            <select id="student" class="form-select" required>
+                <option value="">-- Тандаңыз --</option>
+            </select>
+        </div>
+
+        <div class="mb-2">
+            <label>Предмет</label>
+            <select id="subject" class="form-select" required>
+                <option value="">-- Тандаңыз --</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label>Баа (1–5)</label>
+            <input type="number" id="grade" class="form-control" min="1" max="5" required>
+        </div>
+
+        <button class="btn btn-primary">Сактоо</button>
+    </form>
+</div>
+
+<script>
+const tbody = document.querySelector('#grades-table tbody');
+const studentSelect = document.getElementById('student');
+const subjectSelect = document.getElementById('subject');
+const errorBox = document.getElementById('errorBox');
+
+// Таблицага кошуу
+function addRow(g) {
+    const tr = document.createElement('tr');
+    tr.classList.add('fade-in');
+    tr.innerHTML = `
+        <td>${g.student_name}</td>
+        <td>${g.school_name}</td>
+        <td>${g.subject_name}</td>
+        <td>${g.grade}</td>
+        <td>${g.date ?? '-'}</td>
+    `;
+    tbody.prepend(tr);
+}
+
+// Бааларды алуу
+fetch('/api/grades/')
+    .then(r => r.json())
+    .then(d => d.forEach(addRow));
+
+// Студенттер
+fetch('/api/students/')
+    .then(r => r.json())
+    .then(d => d.forEach(s => {
+        studentSelect.innerHTML += `<option value="${s.id}">${s.full_name} (${s.school_name})</option>`;
+    }));
+
+// Предметтер
+fetch('/api/subjects/')
+    .then(r => r.json())
+    .then(d => d.forEach(s => {
+        subjectSelect.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+    }));
+
+// POST
+document.getElementById('add-grade-form').addEventListener('submit', e => {
+    e.preventDefault();
+    errorBox.classList.add('d-none');
+
+    const data = {
+        student: Number(studentSelect.value),
+        subject: Number(subjectSelect.value),
+        grade: Number(document.getElementById('grade').value)
+    };
+
+    if (!data.student || !data.subject) {
+        errorBox.textContent = "Окуучу жана предмет тандаңыз!";
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    fetch('/api/grades/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(res => res.ok ? res.json() : res.json().then(err => Promise.reject(err)))
+    .then(newGrade => {
+        addRow(newGrade);
+        e.target.reset();
+    })
+    .catch(err => {
+        errorBox.textContent = JSON.stringify(err);
+        errorBox.classList.remove('d-none');
+    });
+});
+</script>
+
+</body>
+</html>
